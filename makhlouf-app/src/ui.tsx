@@ -1,7 +1,9 @@
-import React,{useState} from 'react';
-import {View,Text,Pressable,Modal,FlatList,Image,Platform,Linking,StyleSheet,TextInput} from 'react-native';
+import React,{useEffect,useRef,useState} from 'react';
+import {promoPct,promoPrice} from './promo';
+import {Animated,Easing,View,Text,Pressable,Modal,FlatList,Image,Platform,Linking,StyleSheet,TextInput} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
+import {LinearGradient} from 'expo-linear-gradient';
 import DateTimePicker,{DateTimePickerAndroid} from '@react-native-community/datetimepicker';
 import {C} from './theme';
 import {useI18n} from './i18n';
@@ -68,21 +70,75 @@ export function Total({b,t}:any){
     <Mut style={{fontSize:12}}>{b.days>0?`${b.days} ${t('dd')} × ${b.base} TND`+(b.disc?` (−${Math.round(b.disc*100)}% ${t('rem')})`:''):t('sel')}</Mut></View>;
 }
 
-export function CarCard({c,onPress}:any){
-  const {t}=useI18n();const md=useMedia();const [bad,setBad]=useState(false);
+export function CarCard({c,onPress,index=0}:any){
+  const {t,lang}=useI18n();const pct=promoPct(c);const price=promoPrice(c);const md=useMedia();const [bad,setBad]=useState(false);
+  const pl:any=({fr:{from:'À partir de',title:'Longue durée',des:'dès',days:'j'},en:{from:'From',title:'Long rental',des:'from',days:'d'},ar:{from:'ابتداء من',title:'كراء طويل',des:'من',days:'ي'}} as any)[lang]||{};
   const uri=md.pic(c.id,640);
-  return <Pressable onPress={onPress} style={({pressed})=>[s.card,{padding:10,opacity:pressed?.9:1}]}>
-    <View style={s.ph}>{uri&&!bad?<Image source={{uri}} style={StyleSheet.absoluteFill} resizeMode="cover" onError={()=>setBad(true)}/>
-      :<Ionicons name="car-sport" size={64} color="#d4d4d8"/>}
-      <View style={[s.badge,!c.ok&&{backgroundColor:'#fee2e2'}]}><Text style={{fontSize:11,fontFamily:'Inter_500Medium',color:c.ok?'#166534':'#991b1b'}}>{t(c.ok?'av1':'av0')}</Text></View></View>
-    <View style={{padding:6,paddingTop:12}}>
-      <Row style={{justifyContent:'space-between'}}><Txt style={{fontFamily:'Poppins_600SemiBold',fontSize:17}}>{c.n}</Txt><View style={s.tag}><Text style={{color:C.red,fontSize:11,fontFamily:'Inter_500Medium'}}>{t(c.c)}</Text></View></Row>
-      <Row style={{gap:16,marginVertical:8}}>
-        <Row style={{gap:4}}><Ionicons name="settings-outline" size={15} color={C.mut}/><Mut style={{fontSize:13}}>{c.a?t('au'):t('ma')}</Mut></Row>
-        <Row style={{gap:4}}><Ionicons name="people-outline" size={15} color={C.mut}/><Mut style={{fontSize:13}}>{c.s}</Mut></Row>
-        <Row style={{gap:4}}><Ionicons name="briefcase-outline" size={15} color={C.mut}/><Mut style={{fontSize:13}}>{c.b}</Mut></Row></Row>
-      <Txt style={{fontFamily:'Poppins_600SemiBold',fontSize:20}}>{c.p} TND<Text style={{fontSize:12,color:C.mut,fontFamily:'Inter_400Regular'}}> {t('jr')}</Text></Txt>
-    </View></Pressable>;
+  const [fav,setFav]=useState(false);
+  const ent=useRef(new Animated.Value(0)).current;
+  const press=useRef(new Animated.Value(1)).current;
+  const img=useRef(new Animated.Value(0)).current;
+  const heart=useRef(new Animated.Value(1)).current;
+  useEffect(()=>{
+    Animated.timing(ent,{toValue:1,duration:450,delay:Math.min(index,6)*80,easing:Easing.out(Easing.cubic),useNativeDriver:true}).start();
+  },[]);
+  const spring=(v:Animated.Value,to:number)=>Animated.spring(v,{toValue:to,friction:6,tension:140,useNativeDriver:true}).start();
+  const toggleFav=()=>{setFav(f=>!f);heart.setValue(.6);spring(heart,1)};
+  const chip=(icon:any,label:string|number)=><Row style={{gap:6,backgroundColor:C.soft,borderRadius:10,paddingHorizontal:10,paddingVertical:7}}>
+    <Ionicons name={icon} size={15} color={C.tx}/><Text style={{fontFamily:'Inter_500Medium',fontSize:12.5,color:C.tx}}>{label}</Text></Row>;
+  return <Animated.View style={{opacity:ent,transform:[{translateY:ent.interpolate({inputRange:[0,1],outputRange:[30,0]})},{scale:press}]}}>
+  <Pressable onPress={onPress} onPressIn={()=>{spring(press,.985)}}
+    onPressOut={()=>{spring(press,1)}}
+    style={{backgroundColor:'#fff',borderRadius:24,overflow:'hidden',borderWidth:1,borderColor:C.bd,shadowColor:'#000',shadowOpacity:.1,shadowRadius:16,shadowOffset:{width:0,height:6},elevation:4}}>
+
+    {/* photo + overlay */}
+    <View style={{height:215,backgroundColor:C.soft,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+      {uri&&!bad?<Animated.Image source={{uri}} style={[StyleSheet.absoluteFill,{opacity:img}]} resizeMode="cover"
+        onLoad={()=>Animated.timing(img,{toValue:1,duration:400,useNativeDriver:true}).start()} onError={()=>setBad(true)}/>
+        :<Ionicons name="car-sport" size={72} color="#d4d4d8"/>}
+      <LinearGradient colors={['rgba(0,0,0,.25)','transparent','rgba(0,0,0,.8)']} locations={[0,.4,1]} style={StyleSheet.absoluteFill} pointerEvents="none"/>
+      <Row style={{position:'absolute',top:12,left:12,gap:6,backgroundColor:'#fff',borderRadius:99,paddingHorizontal:10,paddingVertical:5}}>
+        <View style={{width:8,height:8,borderRadius:4,backgroundColor:c.ok?'#16a34a':'#dc2626'}}/>
+        <Text style={{fontSize:11.5,fontFamily:'Inter_500Medium',color:C.tx}}>{t(c.ok?'av1':'av0')}</Text></Row>
+      {pct>0&&<Animated.View style={{position:'absolute',top:12,right:12,flexDirection:'row',alignItems:'center',gap:4,backgroundColor:C.red,borderRadius:99,paddingHorizontal:11,paddingVertical:5}}>
+        <Ionicons name="flame" size={13} color="#fff"/><Text style={{color:'#fff',fontSize:12,fontFamily:'Poppins_700Bold'}}>-{pct}%</Text></Animated.View>}
+      <Row style={{position:'absolute',left:14,right:14,bottom:12,justifyContent:'space-between',alignItems:'flex-end'}}>
+        <View style={{flex:1}}>
+          <Text style={{color:'rgba(255,255,255,.85)',fontFamily:'Inter_500Medium',fontSize:11,letterSpacing:1.2,textTransform:'uppercase'}}>{t(c.c)}</Text>
+          <Text numberOfLines={1} style={{color:'#fff',fontFamily:'Poppins_700Bold',fontSize:24,lineHeight:30}}>{c.n}</Text></View>
+        <Pressable onPress={toggleFav} hitSlop={8} style={{width:38,height:38,borderRadius:19,backgroundColor:'rgba(255,255,255,.95)',alignItems:'center',justifyContent:'center'}}>
+          <Animated.View style={{transform:[{scale:heart}]}}><Ionicons name={fav?'heart':'heart-outline'} size={21} color={fav?C.red:C.tx}/></Animated.View></Pressable>
+      </Row>
+    </View>
+
+    {/* body */}
+    <View style={{padding:14,gap:14}}>
+      <Row style={{gap:8,flexWrap:'wrap'}}>
+        {chip('settings-outline',c.a?t('au'):t('ma'))}{chip('people-outline',c.s)}{chip('briefcase-outline',c.b)}</Row>
+
+      <Row style={{justifyContent:'space-between',alignItems:'flex-end'}}>
+        <View>
+          {pct>0
+            ?<Text style={{color:C.mut,fontFamily:'Inter_500Medium',fontSize:14,textDecorationLine:'line-through'}}>{c.p} TND</Text>
+            :<Text style={{color:C.mut,fontFamily:'Inter_500Medium',fontSize:11,textTransform:'uppercase',letterSpacing:.8}}>{pl.from}</Text>}
+          <Txt style={{fontFamily:'Poppins_700Bold',fontSize:30,lineHeight:36,color:pct>0?C.red:C.tx}}>{price}
+            <Text style={{fontSize:13,fontFamily:'Inter_500Medium',color:C.mut}}> TND {t('jr')}</Text></Txt></View>
+        <Row style={{gap:8,backgroundColor:C.ink,borderRadius:99,paddingLeft:18,paddingRight:8,paddingVertical:8}}>
+          <Text style={{color:'#fff',fontFamily:'Poppins_600SemiBold',fontSize:14}}>{t('n4')}</Text>
+          <View style={{width:28,height:28,borderRadius:14,backgroundColor:C.red,alignItems:'center',justifyContent:'center'}}>
+            <Ionicons name="arrow-forward" size={16} color="#fff"/></View></Row>
+      </Row>
+
+      {/* long rental strip */}
+      <Row style={{gap:8,flexWrap:'wrap',backgroundColor:'#fff5f5',borderRadius:14,borderWidth:1,borderColor:'#fecaca',padding:10}}>
+        <Row style={{gap:6,flex:1,minWidth:110}}><Ionicons name="pricetag" size={14} color={C.red}/>
+          <Text style={{color:C.red,fontFamily:'Poppins_600SemiBold',fontSize:12.5}}>{pl.title}</Text></Row>
+        {[[.15,7],[.25,30]].map(([d,n],i)=><View key={i} style={{backgroundColor:'#fff',borderRadius:10,borderWidth:1,borderColor:'#fecaca',paddingHorizontal:10,paddingVertical:5,alignItems:'center'}}>
+          <Text style={{color:C.red,fontFamily:'Poppins_700Bold',fontSize:14,lineHeight:18}}>-{Math.round(d*100)}% <Text style={{color:C.mut,fontFamily:'Inter_500Medium',fontSize:11}}>{pl.des} {n}{pl.days}</Text></Text>
+          <Text style={{color:C.tx,fontFamily:'Inter_500Medium',fontSize:11}}>{Math.round(price*(1-d))} TND</Text></View>)}
+      </Row>
+    </View>
+  </Pressable></Animated.View>;
 }
 
 export function Screen({children,...p}:any){return <View style={{flex:1,backgroundColor:C.bg}}>{children}</View>}

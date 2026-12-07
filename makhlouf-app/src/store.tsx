@@ -1,4 +1,5 @@
 import React,{createContext,useContext,useEffect,useMemo,useState} from 'react';
+import {promoPrice} from './promo';
 import {CARS} from './data';
 import {wa} from './theme';
 import {load,save} from './storage';
@@ -32,7 +33,7 @@ export function BookProvider({children}:{children:React.ReactNode}){
   const v=useMemo(()=>{
     const days=Math.ceil((+d2-+d1)/day);
     const disc=days>=30?.25:days>=7?.15:0;
-    const base=(CARS.find((c:any)=>c.n===car) as any)?.p??0;
+    const cc:any=CARS.find((c:any)=>c.n===car);const base=cc?promoPrice(cc):0;
     const extra=(o1?5*days:0)+(o3?10*days:0)+(o2?30:0);
     const total=days>0?Math.round(base*days*(1-disc)+extra):0;
     const f=(d:Date)=>d.toLocaleDateString('fr-FR');
