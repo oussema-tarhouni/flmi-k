@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useState} from 'react';
 import {View,Pressable,Text,Image,ActivityIndicator} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import {NavigationContainer} from '@react-navigation/native';
+import {NavigationContainer,createNavigationContainerRef} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -10,11 +10,12 @@ import {Ionicons} from '@expo/vector-icons';
 import {useFonts,Poppins_600SemiBold,Poppins_700Bold} from '@expo-google-fonts/poppins';
 import {Inter_400Regular,Inter_500Medium} from '@expo-google-fonts/inter';
 import {I18nProvider,useI18n} from './src/i18n';
-import {AuthProvider} from './src/auth';
+import {AuthProvider,useAuth} from './src/auth';
+import Auth from './src/screens/Auth';
 import {BookProvider,MediaProvider,ReservationsProvider} from './src/store';
 import {load,save} from './src/storage';
 import {C,PHONE,WELCOME_EVERY_LAUNCH} from './src/theme';
-import {LangPills,logo,open,Row} from './src/ui';
+import {logo,open,Row} from './src/ui';
 import {CARS} from './src/data';
 import Home from './src/screens/Home';
 import Fleet from './src/screens/Fleet';
@@ -32,16 +33,15 @@ import About from './src/screens/About';
 SplashScreen.preventAutoHideAsync().catch(()=>{});
 const Tab=createBottomTabNavigator();
 const Stack=createNativeStackNavigator();
+const navRef=createNavigationContainerRef<any>();
 
 function TopBar(){
   const {top}=useSafeAreaInsets();
   return <View style={{paddingTop:top+6,paddingBottom:8,paddingHorizontal:16,backgroundColor:'#fff',borderBottomWidth:1,borderBottomColor:C.bd}}>
     <Row style={{justifyContent:'space-between'}}>
       <Image source={logo} style={{width:100,height:42}} resizeMode="contain"/>
-      <Row style={{gap:10}}>
-        <LangPills/>
-        <Pressable onPress={()=>open('tel:'+PHONE)} hitSlop={8} style={{width:38,height:38,borderRadius:19,backgroundColor:C.red,alignItems:'center',justifyContent:'center'}}>
-          <Ionicons name="call" size={18} color="#fff"/></Pressable></Row></Row></View>;
+      <Pressable onPress={()=>open('tel:'+PHONE)} hitSlop={8} style={{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:C.red,paddingHorizontal:16,paddingVertical:9,borderRadius:20}}>
+        <Ionicons name="call" size={16} color="#fff"/><Text style={{color:'#fff',fontFamily:'Inter_500Medium',fontSize:14}}>Appeler</Text></Pressable></Row></View>;
 }
 
 function Tabs(){
@@ -67,20 +67,21 @@ function Root(){
     <Stack.Screen name="CarDetail" component={Detail} options={({route}:any)=>({title:(CARS.find((c:any)=>c.id===route.params.id) as any)?.n||''})}/>
     <Stack.Screen name="About" component={About} options={{title:t('ab_l')}}/>
     <Stack.Screen name="Delivery" component={Delivery} options={{title:t('dl')}}/>
+    <Stack.Screen name="Auth" component={Auth} options={{title:t('a_li')}}/>
     <Stack.Screen name="Checkout" component={Checkout} options={{title:t('ck')}}/>
     <Stack.Screen name="Confirmation" component={Confirmation} options={{title:t('okt'),headerBackVisible:false,gestureEnabled:false}}/>
   </Stack.Navigator>;
 }
 
 function Gate(){
-  const [phase,setPhase]=useState<'splash'|'welcome'|'app'>('splash');
-  const next=useCallback(async()=>{
-    const seen=await load('welcomeSeen');
-    setPhase(seen&&!WELCOME_EVERY_LAUNCH?'app':'welcome');
-  },[]);
-  if(phase==='splash')return <Splash onDone={next}/>;
-  if(phase==='welcome')return <Welcome onStart={()=>{save('welcomeSeen',true);setPhase('app')}}/>;
-  return <NavigationContainer><StatusBar style="dark"/><Root/></NavigationContainer>;
+  const {user,ready}=useAuth();
+  const [phase,setPhase]=useState<'splash'|'check'|'welcome'|'app'>('splash');
+  const [toAuth,setToAuth]=useState(false);
+  useEffect(()=>{if(phase==='check'&&ready)setPhase(user?'app':'welcome')},[phase,ready,user]);
+  if(phase==='splash')return <Splash onDone={()=>setPhase('check')}/>;
+  if(phase==='check')return <Splash onDone={()=>{}}/>;
+  if(phase==='welcome')return <Welcome onGuest={()=>setPhase('app')} onLogin={()=>{setToAuth(true);setPhase('app')}}/>;
+  return <NavigationContainer ref={navRef} onReady={()=>{if(toAuth){setToAuth(false);navRef.navigate('Auth')}}}><StatusBar style="dark"/><Root/></NavigationContainer>;
 }
 
 export default function App(){

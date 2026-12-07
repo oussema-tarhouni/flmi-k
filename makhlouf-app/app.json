@@ -34,6 +34,11 @@
         }
       ]
     ],
-    "scheme": "makhlouf"
+    "scheme": "makhlouf",
+    "extra": {
+      "eas": {
+        "projectId": "3718e88c-47c9-455f-88af-11724e5469d8"
+      }
+    }
   }
 }

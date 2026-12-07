@@ -18,7 +18,7 @@ export default function Auth({navigation,route}:any){
     setBusy(false);
     if(!r.ok)return Alert.alert(t(r.error));
     const to=route?.params?.redirect;
-    if(to)navigation.replace(to);else navigation.goBack();
+    if(to&&to!=='Booking')navigation.replace(to);else navigation.goBack();
   };
   return <Screen><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
     <ScrollView keyboardShouldPersistTaps="handled">

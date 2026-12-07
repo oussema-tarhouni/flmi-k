@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
-import {View,Text,Pressable,Modal,FlatList,Image,Platform,Linking,StyleSheet,TextInput,SafeAreaView} from 'react-native';
+import {View,Text,Pressable,Modal,FlatList,Image,Platform,Linking,StyleSheet,TextInput} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import DateTimePicker,{DateTimePickerAndroid} from '@react-native-community/datetimepicker';
 import {C} from './theme';
