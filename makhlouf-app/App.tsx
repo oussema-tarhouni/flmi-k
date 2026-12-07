@@ -10,6 +10,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {useFonts,Poppins_600SemiBold,Poppins_700Bold} from '@expo-google-fonts/poppins';
 import {Inter_400Regular,Inter_500Medium} from '@expo-google-fonts/inter';
 import {I18nProvider,useI18n} from './src/i18n';
+import {AuthProvider} from './src/auth';
 import {BookProvider,MediaProvider,ReservationsProvider} from './src/store';
 import {load,save} from './src/storage';
 import {C,PHONE,WELCOME_EVERY_LAUNCH} from './src/theme';
@@ -86,7 +87,7 @@ export default function App(){
   const [ok]=useFonts({Poppins_600SemiBold,Poppins_700Bold,Inter_400Regular,Inter_500Medium});
   useEffect(()=>{if(ok)SplashScreen.hideAsync().catch(()=>{})},[ok]);
   if(!ok)return null;
-  return <SafeAreaProvider><I18nProvider><MediaProvider><BookProvider><ReservationsProvider>
+  return <SafeAreaProvider><I18nProvider><AuthProvider><MediaProvider><BookProvider><ReservationsProvider>
     <Gate/>
-  </ReservationsProvider></BookProvider></MediaProvider></I18nProvider></SafeAreaProvider>;
+  </ReservationsProvider></BookProvider></MediaProvider></AuthProvider></I18nProvider></SafeAreaProvider>;
 }
