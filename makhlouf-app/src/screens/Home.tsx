@@ -1,5 +1,5 @@
-import React from 'react';
-import {View,Text,ScrollView,Pressable,StyleSheet} from 'react-native';
+import React,{useEffect,useMemo,useRef} from 'react';
+import {View,Text,ScrollView,Pressable,StyleSheet,Animated,Easing,Image} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {CARS,LOCS,POSTS,REVIEWS} from '../data';
 import {useI18n} from '../i18n';
@@ -8,12 +8,43 @@ import {Btn,CarCard,Card,DateField,H,Mut,Row,Select,Txt,open} from '../ui';
 import {C,FACEBOOK,REVIEWS_URL} from '../theme';
 
 const GRID:[string,string,string,string][]=[['n1','car-sport','Fleet','tab'],['n4','calendar','Booking','tab'],['mybk','receipt','MyBookings','tab'],['tbd','airplane','Delivery','stack'],['n5','chatbubbles','Contact','tab'],['n3','information-circle','About','stack']];
+// Brand logos (files in assets/brands). To add or remove a brand, edit this list.
+const LOGOS=[require('../../assets/brands/renault.png'),require('../../assets/brands/citroen.png'),require('../../assets/brands/cupra.png'),
+  require('../../assets/brands/peugeot.png'),require('../../assets/brands/dacia.png'),require('../../assets/brands/volkswagen.png')];
+const LW=96,LH=52,LG=40,SET=(LW+LG)*LOGOS.length;
+
+// Endless auto-scrolling logo strip: the list is rendered twice and shifted by exactly one list width, then restarts (seamless).
+function BrandMarquee(){
+  const x=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{
+    x.setValue(0);
+    const loop=Animated.loop(Animated.timing(x,{toValue:-SET,duration:SET*30,easing:Easing.linear,useNativeDriver:true}));
+    loop.start();return()=>loop.stop();
+  },[x]);
+  return <View pointerEvents="none" style={{height:LH+24,overflow:'hidden'}}>
+    <Animated.View style={{flexDirection:'row',alignItems:'center',height:'100%',width:SET*2,transform:[{translateX:x}]}}>
+      {[...LOGOS,...LOGOS].map((src,i)=><Image key={i} source={src} resizeMode="contain" style={{width:LW,height:LH,marginRight:LG}}/>)}
+    </Animated.View></View>;
+}
 const ok=(f:(c:any)=>boolean)=>CARS.find((c:any)=>c.ok&&f(c)) as any;
 const SUG=[['sug1',[...CARS].filter((c:any)=>c.ok).sort((a:any,b:any)=>a.p-b.p)[0]],['sug2',ok(c=>c.c==='family')],['sug3',ok(c=>c.c==='suv')],['sug4',ok(c=>c.a&&c.c==='city')]]
   .filter((x:any,i,a:any[])=>x[1]&&a.findIndex(y=>y[1]&&y[1].id===x[1].id)===i) as [string,any][];
 
+// Quick booking card. It is the only part of Home that reads the dates, so changing a date no longer
+// re-renders the whole home screen (car cards, posts, reviews...).
+function QuickBook({navigation}:any){
+  const {t}=useI18n();const b=useBook();
+  const minDay=useMemo(()=>new Date(),[]); // was `new Date()` inline: a new value on every render for the native picker
+  return <Card><Text style={s.ebr}>{t('qb').toUpperCase()}</Text>
+    <Select label={t('pu')} value={b.pl} options={LOCS} onChange={b.setPl}/>
+    <Row style={{gap:12,alignItems:'flex-start'}}>
+      <DateField label={t('d1')} value={b.d1} min={minDay} onChange={(d:Date)=>{b.setD1(d);if(+d>=+b.d2)b.setD2(new Date(+d+864e5))}}/>
+      <DateField label={t('d2')} value={b.d2} min={b.d1} onChange={b.setD2}/></Row>
+    <Btn label={t('see')} icon="car-sport" onPress={()=>navigation.navigate('Fleet')}/></Card>;
+}
+
 export default function Home({navigation}:any){
-  const {t,lang}=useI18n();const b=useBook();
+  const {t,lang}=useI18n();
   const go=(post:any)=>post.cta==='fb'?open(FACEBOOK):navigation.navigate(post.cta);
   return <ScrollView style={{backgroundColor:'#fff'}} contentContainerStyle={{paddingBottom:30}}>
     <View style={{backgroundColor:C.ink,padding:20,paddingBottom:56}}>
@@ -29,14 +60,11 @@ export default function Home({navigation}:any){
       </Card></View>
 
     <View style={{padding:16}}>
-      <Card><Text style={s.ebr}>{t('qb').toUpperCase()}</Text>
-        <Select label={t('pu')} value={b.pl} options={LOCS} onChange={b.setPl}/>
-        <Row style={{gap:12,alignItems:'flex-start'}}>
-          <DateField label={t('d1')} value={b.d1} min={new Date()} onChange={(d:Date)=>{b.setD1(d);if(+d>=+b.d2)b.setD2(new Date(+d+864e5))}}/>
-          <DateField label={t('d2')} value={b.d2} min={b.d1} onChange={b.setD2}/></Row>
-        <Btn label={t('see')} icon="car-sport" onPress={()=>navigation.navigate('Fleet')}/></Card></View>
+      <QuickBook navigation={navigation}/></View>
 
-    <View style={{paddingHorizontal:20}}><Text style={s.ebr}>{t('sug').toUpperCase()}</Text></View>
+    <BrandMarquee/>
+
+    <View style={{paddingHorizontal:20,marginTop:10}}><Text style={s.ebr}>{t('sug').toUpperCase()}</Text></View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingHorizontal:16,paddingBottom:8}}>
       {SUG.map(([k,c])=><View key={c.id} style={{width:290}}>
         <View style={s.sg}><Text style={{color:'#fff',fontSize:12,fontFamily:'Inter_500Medium'}}>{t(k)}</Text></View>

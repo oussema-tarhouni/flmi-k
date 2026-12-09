@@ -7,7 +7,7 @@ import {Btn,Check,PageHead,Select,Total,open} from '../ui';
 import {PHONE} from '../theme';
 import {useAuth} from '../auth';
 import {Alert} from 'react-native';
-import RangeCalendar from '../RangeCalendar';
+import {BookingCalendar} from '../RangeCalendar';
 import {useBusy} from '../availability';
 
 export default function Booking({navigation}:any){
@@ -19,8 +19,7 @@ export default function Booking({navigation}:any){
       <Select label={t('car')} value={b.car} options={CARS.map((c:any)=>c.n)} onChange={b.setCar}/>
       <Select label={t('pu')} value={b.pl} options={LOCS} onChange={b.setPl}/>
       <Select label={t('dr')} value={b.dl} options={LOCS} onChange={b.setDl}/>
-      <RangeCalendar start={b.d1} end={b.d2} busy={busy} carOk={carOk}
-        onChange={(a:Date,e:Date)=>{const x=new Date(a),y=new Date(e);x.setHours(10,0,0,0);y.setHours(10,0,0,0);b.setD1(x);b.setD2(y)}}/>
+      <BookingCalendar busy={busy} carOk={carOk}/>
       <Check label={t('o1')} value={b.o1} onChange={b.setO1}/><Check label={t('o2')} value={b.o2} onChange={b.setO2}/><Check label={t('o3')} value={b.o3} onChange={b.setO3}/>
       <Total b={b} t={t}/>
       <View style={{gap:10}}>

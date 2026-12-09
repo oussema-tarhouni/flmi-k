@@ -1,8 +1,9 @@
-import React,{useState} from 'react';
+import React,{useCallback,useMemo,useRef,useState} from 'react';
 import {View,Text,Pressable} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {useI18n} from './i18n';
 import {dkey} from './availability';
+import {useDates} from './store';
 import {C} from './theme';
 
 const L:any={
@@ -19,34 +20,74 @@ const H=44;
 
 type P={start:Date;end:Date;busy:(d:Date)=>boolean;carOk:boolean;onChange:(s:Date,e:Date)=>void};
 
+type DayP={ts:number;n:number;isS:boolean;isE:boolean;inR:boolean;conflict:boolean;taken:boolean;disabled:boolean;isToday:boolean;onTap:(ts:number)=>void};
+// One calendar cell. Memoized: when a date is tapped only the cells whose props really changed re-render
+// (before, all ~42 cells and their nested views were rebuilt on every tap).
+const Day=React.memo(function Day({ts,n,isS,isE,inR,conflict,taken,disabled,isToday,onTap}:DayP){
+  const sel=isS||isE;
+  return <Pressable disabled={disabled} onPress={()=>onTap(ts)} style={{flex:1,height:H,justifyContent:'center',alignItems:'center'}}>
+    {inR&&<View style={{position:'absolute',top:5,bottom:5,left:isS?'50%':0,right:isE?'50%':0,backgroundColor:conflict?'#fee2e2':'#fde8e9'}}/>}
+    <View style={{width:38,height:38,borderRadius:19,alignItems:'center',justifyContent:'center',
+      backgroundColor:sel?(conflict?'#b91c1c':C.red):taken?'#fee2e2':'transparent',
+      borderWidth:isToday&&!sel?1.5:0,borderColor:C.red}}>
+      <Text style={{fontFamily:sel?'Poppins_600SemiBold':'Inter_500Medium',fontSize:14,
+        color:sel?'#fff':taken?'#b91c1c':disabled?'#c4c4cc':C.tx,
+        textDecorationLine:taken?'line-through':'none'}}>{n}</Text></View>
+  </Pressable>;
+});
+const Blank=React.memo(function Blank(){return <View style={{flex:1,height:H}}/>});
+
 export default function RangeCalendar({start,end,busy,carOk,onChange}:P){
   const {lang}=useI18n();const l=L[lang]||L.fr;
   const loc=lang==='ar'?'ar-TN':lang==='en'?'en-GB':'fr-FR';
-  const today=sod(new Date());
+  const today=useMemo(()=>sod(new Date()),[]);
+  const todayKey=dkey(today);
   const [month,setMonth]=useState(new Date(start.getFullYear(),start.getMonth(),1));
   const [anchor,setAnchor]=useState<Date|null>(null); // waiting for the return date
 
   const s=sod(start),e=sod(end);
+  const sKey=dkey(s),eKey=dkey(e);
+
   // first booked night after the pickup day: the return date cannot go beyond it
-  let limit:Date|null=null;
-  if(anchor){for(let d=addD(anchor,1),i=0;i<400;i++,d=addD(d,1)){if(busy(d)){limit=d;break}}}
+  const limitKey=useMemo(()=>{
+    if(!anchor)return null;
+    for(let d=addD(anchor,1),i=0;i<400;i++,d=addD(d,1)){if(busy(d))return dkey(d)}
+    return null;
+  },[anchor,busy]);
 
-  const conflict=!carOk||(()=>{for(let d=new Date(s);d<e;d=addD(d,1))if(busy(d))return true;return false})();
-  const fmt=(d:Date)=>d.toLocaleDateString(loc,{day:'2-digit',month:'short'});
+  const conflict=useMemo(()=>{
+    if(!carOk)return true;
+    for(let d=new Date(s);d<e;d=addD(d,1))if(busy(d))return true;
+    return false;
+  },[carOk,busy,sKey,eKey]);
 
-  const tap=(d:Date)=>{
+  // Intl formatting is slow (especially on Android/Hermes): compute each string once, not on every render.
+  const wd=useMemo(()=>Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(loc,{weekday:'narrow'})),[loc]);
+  const monthLabel=useMemo(()=>month.toLocaleDateString(loc,{month:'long',year:'numeric'}),[month,loc]);
+  const banner=useMemo(()=>{
+    const fmt=(d:Date)=>d.toLocaleDateString(loc,{day:'2-digit',month:'short'});
+    return anchor?l.end:!carOk?l.car:conflict?l.no:l.ok.replace('{a}',fmt(s)).replace('{b}',fmt(e));
+  },[anchor,carOk,conflict,sKey,eKey,loc,l]);
+
+  // tap handler with a stable identity (so the memoized cells never see a new prop)
+  const tapRef=useRef<(ts:number)=>void>(()=>{});
+  tapRef.current=(ts:number)=>{
+    const d=new Date(ts);
     if(!anchor||d<=anchor){setAnchor(d);onChange(d,addD(d,1));return}
     onChange(anchor,d);setAnchor(null);
   };
+  const onTap=useCallback((ts:number)=>tapRef.current(ts),[]);
 
   // build the month grid (weeks start on Monday)
-  const first=new Date(month.getFullYear(),month.getMonth(),1);
-  const lead=(first.getDay()+6)%7;
-  const total=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
-  const cells:(Date|null)[]=[...Array(lead).fill(null),...Array.from({length:total},(_,i)=>new Date(month.getFullYear(),month.getMonth(),i+1))];
-  while(cells.length%7)cells.push(null);
-  const weeks:(Date|null)[][]=[];for(let i=0;i<cells.length;i+=7)weeks.push(cells.slice(i,i+7));
-  const wd=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(loc,{weekday:'narrow'}));
+  const weeks=useMemo(()=>{
+    const y=month.getFullYear(),m=month.getMonth();
+    const lead=(new Date(y,m,1).getDay()+6)%7;
+    const total=new Date(y,m+1,0).getDate();
+    const cells:(Date|null)[]=[...Array(lead).fill(null),...Array.from({length:total},(_,i)=>new Date(y,m,i+1))];
+    while(cells.length%7)cells.push(null);
+    const w:(Date|null)[][]=[];for(let i=0;i<cells.length;i+=7)w.push(cells.slice(i,i+7));
+    return w;
+  },[month]);
   const canPrev=month>new Date(today.getFullYear(),today.getMonth(),1);
 
   return <View style={{marginBottom:12}}>
@@ -57,8 +98,7 @@ export default function RangeCalendar({start,end,busy,carOk,onChange}:P){
         <Pressable disabled={!canPrev} onPress={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))} hitSlop={10}
           style={{width:36,height:36,borderRadius:18,backgroundColor:C.soft,alignItems:'center',justifyContent:'center',opacity:canPrev?1:.35}}>
           <Ionicons name="chevron-back" size={20} color={C.tx}/></Pressable>
-        <Text style={{fontFamily:'Poppins_600SemiBold',fontSize:16,color:C.tx,textTransform:'capitalize'}}>
-          {month.toLocaleDateString(loc,{month:'long',year:'numeric'})}</Text>
+        <Text style={{fontFamily:'Poppins_600SemiBold',fontSize:16,color:C.tx,textTransform:'capitalize'}}>{monthLabel}</Text>
         <Pressable onPress={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))} hitSlop={10}
           style={{width:36,height:36,borderRadius:18,backgroundColor:C.soft,alignItems:'center',justifyContent:'center'}}>
           <Ionicons name="chevron-forward" size={20} color={C.tx}/></Pressable>
@@ -69,23 +109,15 @@ export default function RangeCalendar({start,end,busy,carOk,onChange}:P){
       {/* weeks */}
       {weeks.map((wk,r)=><View key={r} style={{flexDirection:'row'}}>
         {wk.map((d,c)=>{
-          if(!d)return <View key={c} style={{flex:1,height:H}}/>;
+          if(!d)return <Blank key={c}/>;
           const k=dkey(d);
-          const past=d<today;
+          const past=k<todayKey;
           const taken=!past&&(!carOk||busy(d));
-          const beyond=!!anchor&&!!limit&&d>limit;      // after the next booking
-          const disabled=past||taken||beyond;
-          const isS=k===dkey(s),isE=k===dkey(e)&&e>s;
-          const inR=d>=s&&d<=e&&e>s;
-          return <Pressable key={c} disabled={disabled} onPress={()=>tap(d)} style={{flex:1,height:H,justifyContent:'center',alignItems:'center'}}>
-            {inR&&<View style={{position:'absolute',top:5,bottom:5,left:isS?'50%':0,right:isE?'50%':0,backgroundColor:conflict?'#fee2e2':'#fde8e9'}}/>}
-            <View style={{width:38,height:38,borderRadius:19,alignItems:'center',justifyContent:'center',
-              backgroundColor:(isS||isE)?(conflict?'#b91c1c':C.red):taken?'#fee2e2':'transparent',
-              borderWidth:dkey(d)===dkey(today)&&!(isS||isE)?1.5:0,borderColor:C.red}}>
-              <Text style={{fontFamily:(isS||isE)?'Poppins_600SemiBold':'Inter_500Medium',fontSize:14,
-                color:(isS||isE)?'#fff':taken?'#b91c1c':disabled?'#c4c4cc':C.tx,
-                textDecorationLine:taken?'line-through':'none'}}>{d.getDate()}</Text></View>
-          </Pressable>;
+          const beyond=limitKey!==null&&k>limitKey;      // after the next booking
+          const isS=k===sKey,isE=k===eKey&&eKey>sKey;
+          const inR=k>=sKey&&k<=eKey&&eKey>sKey;
+          return <Day key={c} ts={+d} n={d.getDate()} isS={isS} isE={isE} inR={inR} conflict={conflict}
+            taken={taken} disabled={past||taken||beyond} isToday={k===todayKey} onTap={onTap}/>;
         })}</View>)}
       {/* legend */}
       <View style={{flexDirection:'row',justifyContent:'center',gap:16,marginTop:10}}>
@@ -98,8 +130,17 @@ export default function RangeCalendar({start,end,busy,carOk,onChange}:P){
     <View style={{marginTop:10,flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:14,
       backgroundColor:anchor?'#eff6ff':conflict?'#fee2e2':'#dcfce7'}}>
       <Ionicons name={anchor?'hand-left':conflict?'close-circle':'checkmark-circle'} size={22} color={anchor?'#1d4ed8':conflict?'#b91c1c':'#166534'}/>
-      <Text style={{flex:1,fontFamily:'Inter_500Medium',fontSize:13,lineHeight:19,color:anchor?'#1d4ed8':conflict?'#991b1b':'#166534'}}>
-        {anchor?l.end:!carOk?l.car:conflict?l.no:l.ok.replace('{a}',fmt(s)).replace('{b}',fmt(e))}</Text>
+      <Text style={{flex:1,fontFamily:'Inter_500Medium',fontSize:13,lineHeight:19,color:anchor?'#1d4ed8':conflict?'#991b1b':'#166534'}}>{banner}</Text>
     </View>
   </View>;
+}
+
+/** The calendar wired to the booking dates. It is the only thing that subscribes to the dates, so the screen
+ *  around it (car photo, specs, other cars...) is not re-rendered when a date is picked. */
+export function BookingCalendar({busy,carOk}:{busy:(d:Date)=>boolean;carOk:boolean}){
+  const {d1,d2,setD1,setD2}=useDates();
+  const onChange=useCallback((a:Date,z:Date)=>{
+    const x=new Date(a),y=new Date(z);x.setHours(10,0,0,0);y.setHours(10,0,0,0);setD1(x);setD2(y);
+  },[setD1,setD2]);
+  return <RangeCalendar start={d1} end={d2} busy={busy} carOk={carOk} onChange={onChange}/>;
 }

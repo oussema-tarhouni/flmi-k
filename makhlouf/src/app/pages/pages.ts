@@ -4,6 +4,10 @@ import {FormsModule} from '@angular/forms';
 import {HERO_IDS,REVIEWS} from '../media';
 import {Ic,CarArt,Rv,I18n,Book,Media,Filter,CARS,LOCS,S,ver} from '../core';
 const LOCOPT=`@for(l of locs;track l){<option>{{l}}</option>}`;
+// Brand logos shown in the home page strip. Files live in public/brands/<file>.png (Angular 18+).
+// On older projects put them in src/assets/brands/ and set BRAND_DIR to 'assets/brands/'.
+const BRAND_DIRS=['brands/','/brands/','assets/brands/','/assets/brands/'],BRAND_EXT=['png','svg','webp','jpg','jpeg'],BRAND_LIST=BRAND_DIRS.flatMap(d=>BRAND_EXT.map(x=>[d,x]));
+const BRANDS=[{f:'renault',n:'Renault'},{f:'citroen',n:'Citroën'},{f:'cupra',n:'Cupra'},{f:'peugeot',n:'Peugeot'},{f:'dacia',n:'Dacia'},{f:'volkswagen',n:'Volkswagen'}];
 const MAP=`<iframe loading="lazy" title="map" [src]="i.map()"></iframe>`;
 
 @Component({selector:'car-card',standalone:true,imports:[RouterLink,CarArt,Ic],template:`
@@ -44,8 +48,9 @@ export class FilterPanel{@Input() dates=false;cats=S.cats;locs=LOCS;constructor(
 <div class="pr2"><b>{{cur().p}}</b> TND<small> {{i.t('jr')}}</small></div>
 <div class="acts"><a class="btn wh" [routerLink]="['/vehicules',cur().id]">{{i.t('det')}}</a><a class="btn gl" routerLink="/reservation" (click)="b.car.set(cur().n)">{{i.t('hrv')}}<ic n="arrow"/></a></div></div>}</div>
 <div class="ths">@for(s of slides();track s.c.id;let n=$index){<button class="th" [class.on]="n==idx()" (click)="idx.set(n)">@if(md.img(s.c.id)){<img [src]="md.pic(s.c.id,250)" alt="" referrerpolicy="no-referrer">}<span><small>0{{n+1}}</small>{{s.c.n}}</span>@if(n==idx()){<i class="tp"></i>}</button>}</div></div></section>
-<section class="sec" style="padding-top:0"><div class="w"><filter-panel [dates]="true"/>
-<div class="head" style="margin-top:36px" rv><div><span class="eb">{{i.t('feat')}}</span><h2>{{i.t('filt')}}</h2><p class="mut">{{i.t('filtd')}}</p></div><a class="btn o" routerLink="/vehicules">{{i.t('allc')}}<ic n="arrow"/></a></div>
+<section class="sec" style="padding-top:0"><div class="w"><filter-panel [dates]="true"/></div></section>
+<div class="bst" (mouseenter)="bp=true" (mouseleave)="bp=false" role="img" [attr.aria-label]="brandNames"><div class="bt" [style.animation-play-state]="bp?'paused':'running'">@for(n of copies;track n){@for(b of brands;track b.f){<img [src]="u(b.f)" alt="" draggable="false" (error)="er($event,b.f)" (load)="ok($event)">}}</div></div>
+<section class="sec" style="padding-top:0"><div class="w"><div class="head" rv><div><span class="eb">{{i.t('feat')}}</span><h2>{{i.t('filt')}}</h2><p class="mut">{{i.t('filtd')}}</p></div><a class="btn o" routerLink="/vehicules">{{i.t('allc')}}<ic n="arrow"/></a></div>
 <div class="grid" [class.list]="f.view()=='list'">@for(c of f.list();track c.id;let n=$index){<car-card [c]="c" [style.animation-delay]="n*70+'ms'"/>}@empty{<p class="mut">{{i.t('none')}}</p>}</div></div></section>
 <section class="sec dk"><div class="w"><div rv><span class="eb">{{i.t('sv')}}</span><h2 style="font-size:2.2rem;max-width:14em">{{i.t('why')}}</h2></div>
 <div class="tiles">@for(t of tiles;track t.k;let n=$index){<div class="tile" rv [style.transition-delay]="n*90+'ms'"><span class="bn">0{{t.k}}</span><ic [n]="t.ic"/><h3>{{i.t('s'+t.k)}}</h3><p>{{i.t('s'+t.k+'d')}}</p></div>}</div></div></section>
@@ -57,14 +62,24 @@ export class FilterPanel{@Input() dates=false;cats=S.cats;locs=LOCS;constructor(
 @for(r of rv;track r.n){<div class="card rc" rv><div class="row"><div class="av">{{r.n[0]}}</div><div style="flex:1"><b>{{r.n}}</b><div class="mut sm">{{r.m[i.lang()]||r.m.fr}}</div></div>@if(r.nw){<span class="tag">{{i.t('nw')}}</span>}</div>
 @if(r.stars){<div class="stars" style="margin-top:10px"><ic n="star"/><ic n="star"/><ic n="star"/><ic n="star"/><ic n="star"/></div>}
 <p class="rt">{{r.t}}</p><div class="mut sm">{{i.t('gv')}} · {{r.w[i.lang()]||r.w.fr}}</div></div>}</div></div></section>
-<section class="sec" style="padding-top:0"><div class="w"><div class="cta" rv [style.backgroundImage]="ctaBg()"><h2>{{i.t('cta')}}</h2><a class="btn k" routerLink="/reservation">{{i.t('n4')}}<ic n="arrow"/></a></div></div></section>`})
-export class Home implements OnDestroy{locs=LOCS;rv=REVIEWS;pause=false;rp=false;idx=signal(0);
+<section class="sec" style="padding-top:0"><div class="w"><div class="cta" rv [style.backgroundImage]="ctaBg()"><h2>{{i.t('cta')}}</h2><a class="btn k" routerLink="/reservation">{{i.t('n4')}}<ic n="arrow"/></a></div></div></section>`,styles:[`
+.bst{overflow:hidden;direction:ltr;padding:30px 0}
+.bt{display:flex;align-items:center;width:max-content;animation:bst 40s linear infinite;will-change:transform}
+.bst:hover .bt{animation-play-state:paused}
+.bt img{flex:none;width:110px;height:48px;object-fit:contain;margin-right:48px;user-select:none}
+@keyframes bst{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.bt{animation:none}}
+`]})
+export class Home implements OnDestroy{locs=LOCS;brands=BRANDS;copies=[0,1,2,3];static w=0;bp=false;brandNames=BRANDS.map(b=>b.n).join(', ');rv=REVIEWS;pause=false;rp=false;idx=signal(0);
 slides=computed(()=>{ver();const a=HERO_IDS.map(id=>CARS.find(c=>c.id==id)).filter(Boolean).map(c=>({c:c!}));return a.length?a:[{c:CARS[0]}]});cur=computed(()=>this.slides()[this.idx()%this.slides().length].c);
 tiles=[{k:1,ic:'clock'},{k:2,ic:'plane'},{k:3,ic:'cal'},{k:4,ic:'file'}];
 @ViewChild('t') t!:ElementRef<HTMLElement>;t1:any;t2:any;
 constructor(public i:I18n,public b:Book,public md:Media,public f:Filter){this.t1=setInterval(()=>{if(!this.pause)this.idx.set((this.idx()+1)%this.slides().length)},6500);this.t2=setInterval(()=>{if(!this.rp)this.nx(1)},6000)}
 ctaBg(){const u=S.cta||this.md.pic('dacia-duster',1400);return 'linear-gradient(#d4161de8,#d4161dcc)'+(u?',url("'+u+'")':'')}
 nx(d:number){const e=this.t?.nativeElement;if(!e)return;if(d>0&&e.scrollLeft+e.clientWidth>=e.scrollWidth-6)e.scrollTo({left:0,behavior:'smooth'});else e.scrollBy({left:d*e.clientWidth*.8,behavior:'smooth'})}
+u(f:string){const [d,x]=BRAND_LIST[Home.w];return d+f+'.'+x}
+er(e:Event,f:string){const t=e.target as HTMLImageElement,k=(t.dataset['k']!==undefined?+t.dataset['k']:0)+1;if(k>=BRAND_LIST.length)return;t.dataset['k']=''+k;const [d,x]=BRAND_LIST[k];t.src=d+f+'.'+x}
+ok(e:Event){const k=(e.target as HTMLImageElement).dataset['k'];if(k!==undefined)Home.w=+k}
 ngOnDestroy(){clearInterval(this.t1);clearInterval(this.t2)}}
 
 @Component({standalone:true,imports:[RouterLink,CarCard,FilterPanel],template:`

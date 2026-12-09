@@ -22,7 +22,9 @@ export function MediaProvider({children}:{children:React.ReactNode}){
 export const useMedia=()=>useContext(MediaCtx);
 
 // ---- Réservation ----
-const BookCtx=createContext<any>(null);
+const BookCtx=createContext<any>(null);      // everything (re-renders on any change, incl. dates)
+const BookBaseCtx=createContext<any>(null);  // everything except the dates and the values derived from them
+const DatesCtx=createContext<any>(null);     // only d1/d2 and their setters
 export function BookProvider({children}:{children:React.ReactNode}){
   const [car,setCar]=useState(CARS[1].n);
   const [pl,setPl]=useState('Aéroport Monastir Habib Bourguiba');
@@ -30,19 +32,27 @@ export function BookProvider({children}:{children:React.ReactNode}){
   const [d1,setD1]=useState(at10(1));const [d2,setD2]=useState(at10(4));
   const [o1,setO1]=useState(false);const [o2,setO2]=useState(false);const [o3,setO3]=useState(false);
   const [nm,setNm]=useState('');const [tel,setTel]=useState('');
+  // Screens that do not show prices or dates (e.g. the car detail page) subscribe to these two small
+  // contexts, so picking a date no longer re-renders them.
+  const dates=useMemo(()=>({d1,d2,setD1,setD2}),[d1,d2]);
+  const core=useMemo(()=>({car,setCar,pl,setPl,dl,setDl,o1,setO1,o2,setO2,o3,setO3,nm,setNm,tel,setTel}),
+    [car,pl,dl,o1,o2,o3,nm,tel]);
   const v=useMemo(()=>{
     const days=Math.ceil((+d2-+d1)/day);
     const disc=days>=30?.25:days>=7?.15:0;
     const cc:any=CARS.find((c:any)=>c.n===car);const base=cc?promoPrice(cc):0;
     const extra=(o1?5*days:0)+(o3?10*days:0)+(o2?30:0);
     const total=days>0?Math.round(base*days*(1-disc)+extra):0;
-    const f=(d:Date)=>d.toLocaleDateString('fr-FR');
+    const p2=(n:number)=>String(n).padStart(2,'0');
+    const f=(d:Date)=>`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}`; // same as fr-FR, without the slow Intl call
     const link=wa(`Bonjour Makhlouf, réservation :\n${car}\n${pl} → ${dl}\n${f(d1)} → ${f(d2)}\nTotal estimé : ${total} TND\n${nm} ${tel}`);
     return {car,setCar,pl,setPl,dl,setDl,d1,setD1,d2,setD2,o1,setO1,o2,setO2,o3,setO3,nm,setNm,tel,setTel,days,disc,base,total,link};
   },[car,pl,dl,d1,d2,o1,o2,o3,nm,tel]);
-  return <BookCtx.Provider value={v}>{children}</BookCtx.Provider>;
+  return <BookBaseCtx.Provider value={core}><DatesCtx.Provider value={dates}><BookCtx.Provider value={v}>{children}</BookCtx.Provider></DatesCtx.Provider></BookBaseCtx.Provider>;
 }
 export const useBook=()=>useContext(BookCtx);
+export const useBookBase=()=>useContext(BookBaseCtx);
+export const useDates=()=>useContext(DatesCtx);
 
 // ---- Mes réservations (enregistrées sur le téléphone) ----
 export type Reservation={id:string;ref:string;car:string;pl:string;dl:string;d1:string;d2:string;days:number;total:number;

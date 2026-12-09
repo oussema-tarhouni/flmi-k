@@ -5,17 +5,17 @@ import {Ionicons} from '@expo/vector-icons';
 import {LinearGradient} from 'expo-linear-gradient';
 import {CARS} from '../data';
 import {useI18n} from '../i18n';
-import {useBook,useMedia} from '../store';
+import {useBookBase,useMedia} from '../store';
 import {H,Mut,Row,Txt,open,CarCard} from '../ui';
 import {C,PHONE,wa} from '../theme';
 import {promoPct,promoPrice} from '../promo';
-import RangeCalendar from '../RangeCalendar';
+import {BookingCalendar} from '../RangeCalendar';
 import {useBusy} from '../availability';
 
 const HERO=300;
 
 export default function Detail({route,navigation}:any){
-  const {t,lang}=useI18n();const md=useMedia();const b=useBook();const {bottom}=useSafeAreaInsets();
+  const {t,lang}=useI18n();const md=useMedia();const b=useBookBase();const {bottom}=useSafeAreaInsets();
   const c:any=CARS.find((x:any)=>x.id===route.params.id);
   const [bad,setBad]=useState(false);const [fav,setFav]=useState(false);
   const y=useRef(new Animated.Value(0)).current;
@@ -105,8 +105,7 @@ export default function Detail({route,navigation}:any){
 
         {/* availability */}
         <H style={{fontSize:18,marginTop:24,marginBottom:12}}>{L.cal}</H>
-        <RangeCalendar start={b.d1} end={b.d2} busy={busy} carOk={carOk}
-          onChange={(a:Date,e:Date)=>{const x=new Date(a),z=new Date(e);x.setHours(10,0,0,0);z.setHours(10,0,0,0);b.setD1(x);b.setD2(z)}}/>
+        <BookingCalendar busy={busy} carOk={carOk}/>
 
         {md.txt(c.id)?<View style={{marginTop:6,backgroundColor:C.soft,borderRadius:16,padding:14}}>
           <Txt style={{fontFamily:'Poppins_600SemiBold'}}>{t('abm')}</Txt><Mut style={{marginTop:6}}>{md.txt(c.id)}</Mut>
